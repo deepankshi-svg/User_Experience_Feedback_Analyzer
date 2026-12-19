@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}CSV Upload - User Experience Feedback Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Batch CSV Feedback Upload</h2>
+    <p>Upload a CSV file with multiple comments to analyze emotions & features automatically, view results, and download the report.</p>
+  </div>
+</div>
+
+<div class="card mb-24">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Upload CSV File</h3>
+      <p class="card-subtitle">Safe upload validation enabled &bull; Only <code>.csv</code> &bull; Max {{ max_size_mb }} MB &bull; Up to {{ max_rows }} rows</p>
+    </div>
+    <div class="alert alert-info" style="margin:0;padding:8px 12px;font-size:0.78rem;">
+      Try <code>sample_feedback.csv</code> in your project folder
+    </div>
+  </div>
+
+  <div id="uploadError" class="alert alert-error hidden"></div>
+  <div id="uploadSuccess" class="alert alert-success hidden"></div>
+
+  <input type="file" id="csvFileInput" accept=".csv,text/csv" class="hidden">
+
+  <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload CSV file">
+    <div class="dropzone-icon">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <h3>Drag and drop your CSV file here</h3>
+    <p>or click to browse from your computer &mdash; columns like <code>feedback</code>, <code>comment</code>, <code>review</code>, or <code>sentence</code> are auto-detected.</p>
+  </div>
+
+  <div id="fileSelectedBar" class="file-selected-bar hidden">
+    <div>
+      <strong id="selectedFileName">file.csv</strong>
+      <div class="muted" id="selectedFileMeta">Inspecting columns...</div>
+    </div>
+    <div class="flex-row" style="gap:10px;">
+      <div id="columnPickerWrap" class="hidden" style="display:flex;align-items:center;gap:8px;">
+        <label for="textColumnSelect" class="muted" style="white-space:nowrap;">Feedback column:</label>
+        <select id="textColumnSelect" class="select" style="padding:7px 10px;width:auto;min-width:150px;"></select>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="removeFileBtn">Remove</button>
+      <button type="button" class="btn btn-primary" id="uploadAnalyzeBtn">
+        <span id="uploadBtnText">Analyze CSV</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="uploadResultsSection" class="hidden">
+  <div class="grid-4 mb-20">
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Rows Analyzed</div>
+        <div class="kpi-value" id="batchTotal">0</div>
+        <div class="kpi-sub" id="batchSkipped">0 empty skipped</div>
+      </div>
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Top Emotion</div>
+        <div class="kpi-value" id="batchTopEmotion">-</div>
+        <div class="kpi-sub">Most frequent in file</div>
+      </div>
+      <div class="kpi-icon amber">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Top Feature</div>
+        <div class="kpi-value" id="batchTopFeature" style="font-size:1.25rem;">-</div>
+        <div class="kpi-sub">Most mentioned area</div>
+      </div>
+      <div class="kpi-icon green">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Sentiment Split</div>
+        <div class="kpi-value" id="batchSentimentSplit" style="font-size:1.15rem;">0 / 0 / 0</div>
+        <div class="kpi-sub">Positive / Negative / Other</div>
+      </div>
+      <div class="kpi-icon red">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Uploaded Batch Emotion Distribution</h3>
+        <p class="card-subtitle">Quick overview of predicted emotions across this CSV file</p>
+      </div>
+      <a id="downloadCsvBtn" href="#" class="btn btn-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Download Analyzed CSV
+      </a>
+    </div>
+    <div class="chart-container" style="height:240px;">
+      <canvas id="batchEmotionChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Analyzed Results Table</h3>
+        <p class="card-subtitle">All records were automatically saved to History and Dashboard</p>
+      </div>
+      <input type="text" id="batchSearchInput" class="input" placeholder="Search results..." style="max-width:240px;padding:8px 12px;">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Feedback</th>
+            <th>Primary Emotion</th>
+            <th>Prob.</th>
+            <th>Detected Emotions</th>
+            <th>Features & Linked Emotion</th>
+          </tr>
+        </thead>
+        <tbody id="batchResultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/upload.js') }}" defer></script>
+{% endblock %}

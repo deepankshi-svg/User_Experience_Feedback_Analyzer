@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Home - User Experience Feedback Analyzer{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+  <div class="hero-copy">
+    <div class="hero-badge">
+      <span class="status-dot"></span>
+      College Mini Project &bull; Existing Scikit-Learn Model Integrated
+    </div>
+    <h2>User Experience Feedback Analyzer</h2>
+    <p>
+      Analyze user feedback across <strong>9 emotions</strong> and automatically map them to key
+      application features like <strong>Login, Payment, Design, Navigation, and Performance</strong>.
+      Run single checks, upload CSV batches, explore visual dashboards, and review saved history.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        Analyze Feedback
+      </a>
+      <a href="{{ url_for('upload_page') }}" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Upload CSV File
+      </a>
+      <a href="{{ url_for('dashboard_page') }}" class="btn btn-secondary">
+        Open Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat-box">
+      <div class="value">{{ stats.total_feedback }}</div>
+      <div class="label">Feedback Analyzed</div>
+    </div>
+    <div class="hero-stat-box">
+      <div class="value">{{ model_info.emotions | length }}</div>
+      <div class="label">Supported Emotions</div>
+    </div>
+    <div class="hero-stat-box">
+      <div class="value">{{ model_info.dataset.total_samples }}</div>
+      <div class="label">Training Dataset Rows</div>
+    </div>
+    <div class="hero-stat-box">
+      <div class="value">{{ supported_features | length }}</div>
+      <div class="label">UX Feature Groups</div>
+    </div>
+  </div>
+</section>
+
+<div class="grid-4 mb-24">
+  <div class="step-card">
+    <div class="step-number">01</div>
+    <h4>Submit or Upload</h4>
+    <p>Enter an individual comment or upload a CSV file with hundreds of user reviews at once.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-number">02</div>
+    <h4>ML Emotion Detection</h4>
+    <p>Your trained <code>final_emotion_model.pkl</code> predicts probabilities for all 9 emotions with tuned thresholds.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-number">03</div>
+    <h4>Feature Linking</h4>
+    <p>Detects one or multiple UX features (Login, Payment, Design, Navigation, Performance, etc.) and connects emotions.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-number">04</div>
+    <h4>Insights & History</h4>
+    <p>Stores every result in SQLite, highlights recurring issues, generates suggestions, and plots Chart.js graphs.</p>
+  </div>
+</div>
+
+<div class="grid-2 mb-24">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Supported Emotions & Dataset Counts</h3>
+        <p class="card-subtitle">Actual positive label counts from <code>data/final_dataset.csv</code> ({{ model_info.dataset.total_samples }} unique sentences)</p>
+      </div>
+    </div>
+    <div class="emotion-count-grid">
+      {% for emotion in model_info.emotions %}
+      <div class="emotion-mini-card">
+        <span class="badge emo-{{ emotion | lower }}">{{ emotion }}</span>
+        <strong>{{ model_info.dataset.emotion_counts.get(emotion, 0) }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:20px;">
+      <div class="form-label" style="margin-bottom:8px;">Detected Application Features</div>
+      <div class="flex-row">
+        {% for feat in supported_features %}
+          <span class="badge badge-feature">{{ feat }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Connected Model Summary</h3>
+        <p class="card-subtitle">Measured directly from your saved model on the test split (no invented scores)</p>
+      </div>
+    </div>
+
+    <div class="alert alert-info" style="margin-bottom:14px;">
+      <div>
+        <strong>Files loaded:</strong>
+        <code>{{ model_info.model_file }}</code>,
+        <code>{{ model_info.vectorizer_file }}</code>, and
+        <code>{{ model_info.thresholds_file }}</code>
+        <br>
+        <span class="muted">
+          Split: {{ metrics.split.train }} train / {{ metrics.split.validation }} validation / {{ metrics.split.test }} test &bull;
+          <strong>Micro F1: {{ "%.3f"|format(metrics.micro_f1) }}</strong> &bull;
+          <strong>Macro F1: {{ "%.3f"|format(metrics.macro_f1) }}</strong>
+        </span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Emotion</th>
+            <th>Threshold</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1</th>
+            <th>Test Rows</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in metrics.per_emotion %}
+          <tr>
+            <td><span class="badge emo-{{ row.emotion | lower }}">{{ row.emotion }}</span></td>
+            <td>{{ "%.2f"|format(model_info.thresholds.get(row.emotion, 0.5)) }}</td>
+            <td>{{ "%.2f"|format(row.precision) }}</td>
+            <td>{{ "%.2f"|format(row.recall) }}</td>
+            <td><strong>{{ "%.2f"|format(row.f1) }}</strong></td>
+            <td>{{ row.support }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:10px;font-size:0.78rem;">
+      Note: Rare classes like <em>Fear</em> and <em>Anger</em> have very few labeled examples in the test split, which explains their lower F1 scores. All probabilities are shown transparently during analysis.
+    </p>
+  </div>
+</div>
+{% endblock %}

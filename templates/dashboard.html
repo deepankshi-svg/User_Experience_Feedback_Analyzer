@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - User Experience Feedback Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Analytics Dashboard</h2>
+    <p>Live insights aggregated from all analyzed individual feedback and CSV uploads stored in SQLite.</p>
+  </div>
+  <div class="flex-row">
+    <button type="button" class="btn btn-secondary btn-sm" id="refreshDashboardBtn">Refresh Data</button>
+    <a href="{{ url_for('analyze_page') }}" class="btn btn-primary btn-sm">+ Analyze Feedback</a>
+  </div>
+</div>
+
+<div id="dashboardLoading" class="card" style="text-align:center;padding:48px;">
+  <div class="spinner blue" style="margin:0 auto 12px;"></div>
+  <p class="muted" style="margin:0;">Loading analytics dashboard...</p>
+</div>
+
+<div id="dashboardEmpty" class="card empty-state hidden">
+  <div class="empty-state-icon">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+  </div>
+  <h3>No Feedback Analyzed Yet</h3>
+  <p>Analyze a single feedback comment or upload <code>sample_feedback.csv</code> to populate charts, issues, and suggestions.</p>
+  <div class="flex-row" style="justify-content:center;">
+    <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">Analyze Feedback</a>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-secondary">Upload CSV</a>
+  </div>
+</div>
+
+<div id="dashboardContent" class="hidden">
+  <div class="grid-4 mb-20">
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Total Feedback Analyzed</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub" id="kpiSources">0 single &bull; 0 CSV</div>
+      </div>
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Top Emotion</div>
+        <div class="kpi-value" id="kpiTopEmotion">-</div>
+        <div class="kpi-sub" id="kpiPositiveNegative">0 positive &bull; 0 negative</div>
+      </div>
+      <div class="kpi-icon amber">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Top Feature Mentioned</div>
+        <div class="kpi-value" id="kpiTopFeature" style="font-size:1.25rem;">-</div>
+        <div class="kpi-sub" id="kpiMultiFeature">0 multi-feature comments</div>
+      </div>
+      <div class="kpi-icon green">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">Negative Feedback</div>
+        <div class="kpi-value" id="kpiNegativeRate">0%</div>
+        <div class="kpi-sub">Sadness, Disgust, Anger, Fear</div>
+      </div>
+      <div class="kpi-icon red">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2-uneven mb-20">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Emotion Distribution</h3>
+          <p class="card-subtitle">Total mentions across all detected emotions</p>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="emotionBarChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Emotion Share (%)</h3>
+          <p class="card-subtitle">Proportional breakdown of emotions</p>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="emotionDoughnutChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Emotion Percentages Breakdown</h3>
+        <p class="card-subtitle">Share and count for each of the 9 supported emotions</p>
+      </div>
+    </div>
+    <div class="pct-grid" id="emotionPctGrid"></div>
+  </div>
+
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Feature-Wise Emotion Analysis</h3>
+        <p class="card-subtitle">Stacked breakdown connecting application features to detected emotions</p>
+      </div>
+    </div>
+    <div class="chart-container tall">
+      <canvas id="featureEmotionChart"></canvas>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Frequently Reported Issues</h3>
+          <p class="card-subtitle">UX features with the highest negative emotion mentions</p>
+        </div>
+      </div>
+      <div id="issuesList" class="issue-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Improvement Suggestions</h3>
+          <p class="card-subtitle">Actionable recommendations prioritized from feedback</p>
+        </div>
+      </div>
+      <div id="suggestionsList" class="issue-list"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}

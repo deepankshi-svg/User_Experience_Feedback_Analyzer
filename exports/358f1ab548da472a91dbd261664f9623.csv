@@ -1,0 +1,11 @@
+﻿Row,Feedback,Primary Emotion,Primary Probability (%),Detected Emotions,Detected Features,Feature-Emotion Mapping,Joy (%),Trust (%),Fear (%),Surprise (%),Sadness (%),Disgust (%),Anger (%),Anticipation (%),Neutral (%)
+1,The application is very easy to use and I love the clean design.,Joy,85.21,"Joy, Trust","Design, Navigation",Design (Joy); Navigation (Joy),85.21,54.47,6.46,11.02,17.4,14.94,10.58,18.15,15.19
+2,The app crashes every time I try to upload a file.,Disgust,54.32,Disgust,"Performance, Sync & Storage",Performance (Disgust); Sync & Storage (Disgust),46.19,25.32,17.8,21.87,44.05,54.32,15.23,23.83,30.91
+3,Customer support was helpful and solved my problem quickly.,Sadness,54.0,"Sadness, Anger",Customer Support,Customer Support (Sadness),31.19,37.09,30.53,24.43,54.0,17.98,20.09,30.86,31.96
+4,The login process is confusing and takes too long.,Sadness,54.08,"Sadness, Anger","Login, Navigation",Login (Sadness); Navigation (Sadness),42.62,25.19,18.02,15.84,54.08,20.37,25.6,21.07,38.24
+5,Amazing experience! The new update works perfectly.,Joy,52.66,Joy,General Experience,General Experience (Joy),52.66,22.54,8.54,20.03,39.48,30.31,13.67,28.44,29.8
+6,I am disappointed because the search feature does not work.,Sadness,75.76,Sadness,Navigation,Navigation (Sadness),28.75,18.51,20.1,37.71,75.76,13.1,12.25,32.05,19.39
+7,The interface looks simple and makes navigation easy.,Joy,72.33,Joy,"Design, Navigation",Design (Joy); Navigation (Joy),72.33,31.97,12.86,16.36,29.35,13.7,14.01,16.66,33.64
+8,I feel frustrated because my changes were not saved.,Sadness,60.35,Sadness,Sync & Storage,Sync & Storage (Sadness),22.09,39.34,19.41,28.55,60.35,27.67,16.61,25.76,32.51
+9,"The app is useful, reliable, and convenient.",Joy,67.05,"Joy, Trust, Anger",General Experience,General Experience (Joy),67.05,41.97,13.8,13.24,41.17,26.52,21.35,22.58,21.65
+10,The latest update surprised me with several helpful features.,Sadness,54.65,"Sadness, Anger",General Experience,General Experience (Sadness),30.94,34.58,7.52,16.47,54.65,29.38,20.7,34.16,24.88
