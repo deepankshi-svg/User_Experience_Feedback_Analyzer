@@ -1,11 +1,13 @@
-/* CSV Upload & Batch Analysis page logic */
+/* CSV Upload & Batch Analysis page logic (with upload progress bar) */
 
 let selectedFile = null;
 let lastBatchRows = [];
+let lastBatchCounts = null;
 let batchEmotionChart = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   const dropzone = document.getElementById("dropzone");
+  const browseFileBtn = document.getElementById("browseFileBtn");
   const fileInput = document.getElementById("csvFileInput");
   const fileSelectedBar = document.getElementById("fileSelectedBar");
   const selectedFileName = document.getElementById("selectedFileName");
@@ -18,6 +20,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("uploadError");
   const successBox = document.getElementById("uploadSuccess");
   const batchSearchInput = document.getElementById("batchSearchInput");
+  const progressWrap = document.getElementById("uploadProgressWrap");
+  const progressLabel = document.getElementById("uploadProgressLabel");
+  const progressPct = document.getElementById("uploadProgressPct");
+  const progressFill = document.getElementById("uploadProgressFill");
 
   function showError(msg) {
     errorBox.textContent = msg;
@@ -35,9 +41,15 @@ document.addEventListener("DOMContentLoaded", () => {
     fileInput.value = "";
     fileSelectedBar.classList.add("hidden");
     columnPickerWrap.classList.add("hidden");
+    progressWrap.classList.add("hidden");
     textColumnSelect.innerHTML = "";
     clearAlerts();
   }
+
+  browseFileBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
 
   dropzone.addEventListener("click", () => fileInput.click());
   dropzone.addEventListener("keydown", (e) => {
@@ -73,6 +85,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   removeFileBtn.addEventListener("click", resetSelection);
 
+  window.addEventListener("ux:themechange", () => {
+    if (lastBatchCounts) renderBatchChart(lastBatchCounts);
+  });
+
   async function handleFileSelection(file) {
     clearAlerts();
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -99,9 +115,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await fetch("/api/upload/preview", { method: "POST", body: formData });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Could not preview CSV columns.");
-      }
+      if (!res.ok) throw new Error(data.error || "Could not preview CSV columns.");
 
       selectedFileMeta.textContent = `${data.row_count} rows • ${data.columns.length} column(s) • Auto-detected: "${data.suggested_column}"`;
       textColumnSelect.innerHTML = data.columns
@@ -117,12 +131,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  uploadAnalyzeBtn.addEventListener("click", async () => {
+  uploadAnalyzeBtn.addEventListener("click", () => {
     if (!selectedFile) return;
     clearAlerts();
 
     uploadAnalyzeBtn.disabled = true;
-    uploadBtnText.innerHTML = `<span class="spinner"></span> Analyzing CSV...`;
+    uploadBtnText.innerHTML = `<span class="spinner"></span> Analyzing...`;
+    progressWrap.classList.remove("hidden");
+    progressFill.classList.remove("indeterminate");
+    progressFill.style.width = "0%";
+    progressLabel.textContent = "Uploading CSV file...";
+    progressPct.textContent = "0%";
 
     const formData = new FormData();
     formData.append("file", selectedFile);
@@ -130,24 +149,58 @@ document.addEventListener("DOMContentLoaded", () => {
       formData.append("text_column", textColumnSelect.value);
     }
 
-    try {
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "CSV analysis failed.");
-      }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload", true);
 
-      successBox.innerHTML = `Analyzed <strong>${data.total_analyzed}</strong> feedback rows from <code>${escapeHtml(data.filename)}</code> (column: <code>${escapeHtml(data.text_column)}</code>) and saved them to History.`;
-      successBox.classList.remove("hidden");
-      renderBatchResults(data);
-      showToast(`Analyzed ${data.total_analyzed} rows successfully!`, "success");
-    } catch (err) {
-      showError(err.message || "Failed to analyze CSV.");
-      showToast("CSV upload failed", "error");
-    } finally {
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        progressFill.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        if (pct >= 100) {
+          progressLabel.textContent = "Running ML emotion analysis on feedback rows...";
+          progressPct.textContent = "Processing";
+          progressFill.classList.add("indeterminate");
+        }
+      }
+    };
+
+    xhr.onload = () => {
       uploadAnalyzeBtn.disabled = false;
       uploadBtnText.textContent = "Analyze CSV";
-    }
+      progressFill.classList.remove("indeterminate");
+
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch (e) {
+        data = { error: "Unexpected response from server." };
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        progressFill.style.width = "100%";
+        progressLabel.textContent = `Completed — ${data.total_analyzed} record(s) analyzed`;
+        progressPct.textContent = "100%";
+        successBox.innerHTML = `Analyzed <strong>${data.total_analyzed}</strong> feedback rows from <code>${escapeHtml(data.filename)}</code> (column: <code>${escapeHtml(data.text_column)}</code>) and saved them to History.`;
+        successBox.classList.remove("hidden");
+        renderBatchResults(data);
+        showToast(`Analyzed ${data.total_analyzed} rows successfully!`, "success");
+      } else {
+        progressWrap.classList.add("hidden");
+        showError(data.error || "CSV analysis failed.");
+        showToast("CSV upload failed", "error");
+      }
+    };
+
+    xhr.onerror = () => {
+      uploadAnalyzeBtn.disabled = false;
+      uploadBtnText.textContent = "Analyze CSV";
+      progressWrap.classList.add("hidden");
+      showError("Network error occurred while uploading the CSV file.");
+      showToast("CSV upload failed", "error");
+    };
+
+    xhr.send(formData);
   });
 
   batchSearchInput.addEventListener("input", () => {
@@ -173,23 +226,24 @@ function renderBatchResults(data) {
   document.getElementById("batchSentimentSplit").textContent =
     `${data.summary.positive_count} / ${data.summary.negative_count} / ${data.summary.neutral_count}`;
 
-  const downloadBtn = document.getElementById("downloadCsvBtn");
-  downloadBtn.href = data.download_url;
+  document.getElementById("downloadCsvBtn").href = data.download_url;
 
   lastBatchRows = data.results || [];
+  lastBatchCounts = data.summary.emotion_counts || {};
   renderBatchTable(lastBatchRows);
-  renderBatchChart(data.summary.emotion_counts || {});
+  renderBatchChart(lastBatchCounts);
 }
 
 function renderBatchChart(emotionCounts) {
+  const canvas = document.getElementById("batchEmotionChart");
+  if (!canvas) return;
+  const theme = getChartTheme();
   const labels = Object.keys(emotionCounts);
   const values = Object.values(emotionCounts);
   const colors = labels.map((e) => getEmotionColor(e));
 
-  const ctx = document.getElementById("batchEmotionChart").getContext("2d");
   if (batchEmotionChart) batchEmotionChart.destroy();
-
-  batchEmotionChart = new Chart(ctx, {
+  batchEmotionChart = new Chart(canvas.getContext("2d"), {
     type: "bar",
     data: {
       labels,
@@ -198,17 +252,20 @@ function renderBatchChart(emotionCounts) {
           label: "Detected Emotion Count",
           data: values,
           backgroundColor: colors,
-          borderRadius: 6,
+          borderRadius: 7,
         },
       ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: theme.tooltipBg, cornerRadius: 8 },
+      },
       scales: {
-        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef2f7" } },
-        x: { grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: theme.tickColor }, grid: { color: theme.gridColor } },
+        x: { ticks: { color: theme.tickColor }, grid: { display: false } },
       },
     },
   });
@@ -217,7 +274,7 @@ function renderBatchChart(emotionCounts) {
 function renderBatchTable(rows) {
   const tbody = document.getElementById("batchResultsBody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">No rows match your search.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No rows match your search.</td></tr>`;
     return;
   }
 

@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const emotionFilter = document.getElementById("emotionFilter");
   const featureFilter = document.getElementById("featureFilter");
   const sourceFilter = document.getElementById("sourceFilter");
+  const dateFromFilter = document.getElementById("dateFromFilter");
+  const dateToFilter = document.getElementById("dateToFilter");
   const resetBtn = document.getElementById("resetFiltersBtn");
   const closeModalBtn = document.getElementById("closeModalBtn");
   const modal = document.getElementById("detailModal");
@@ -16,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     historyDebounce = setTimeout(loadHistory, 220);
   });
 
-  [emotionFilter, featureFilter, sourceFilter].forEach((el) => {
+  [emotionFilter, featureFilter, sourceFilter, dateFromFilter, dateToFilter].forEach((el) => {
     el.addEventListener("change", loadHistory);
   });
 
@@ -25,6 +27,8 @@ document.addEventListener("DOMContentLoaded", () => {
     emotionFilter.value = "";
     featureFilter.value = "";
     sourceFilter.value = "";
+    dateFromFilter.value = "";
+    dateToFilter.value = "";
     loadHistory();
   });
 
@@ -42,6 +46,8 @@ async function loadHistory() {
     emotion: document.getElementById("emotionFilter").value,
     feature: document.getElementById("featureFilter").value,
     source: document.getElementById("sourceFilter").value,
+    date_from: document.getElementById("dateFromFilter").value,
+    date_to: document.getElementById("dateToFilter").value,
   });
 
   const countLabel = document.getElementById("historyCountLabel");
@@ -69,22 +75,23 @@ async function loadHistory() {
     tbody.innerHTML = records
       .map((rec) => {
         const feats = (rec.features || []).map(featureBadgeHtml).join(" ");
+        const emos = (rec.detected_emotions || [rec.primary_emotion]).map(emotionBadgeHtml).join(" ");
         const truncated =
-          rec.feedback_text.length > 110
-            ? rec.feedback_text.slice(0, 110) + "..."
+          rec.feedback_text.length > 100
+            ? rec.feedback_text.slice(0, 100) + "..."
             : rec.feedback_text;
 
         return `
           <tr>
-            <td style="white-space:nowrap;font-size:0.8rem;color:#475569;">${escapeHtml(rec.created_at)}</td>
+            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-secondary);">${escapeHtml(rec.created_at)}</td>
             <td><span class="badge badge-source">${escapeHtml(rec.source)}</span></td>
             <td class="text-clip">${escapeHtml(truncated)}</td>
-            <td>${emotionBadgeHtml(rec.primary_emotion)}</td>
+            <td><div class="flex-row" style="gap:4px;">${emos}</div></td>
             <td><strong>${Number(rec.primary_probability).toFixed(1)}%</strong></td>
-            <td>${feats}</td>
+            <td><div class="flex-row" style="gap:4px;">${feats}</div></td>
             <td style="text-align:right;white-space:nowrap;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="viewHistoryDetail(${rec.id})">View</button>
-              <button type="button" class="btn btn-danger-ghost btn-sm" onclick="deleteHistoryRecord(${rec.id})">Delete</button>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="viewHistoryDetail(${rec.id})">Details</button>
+              <button type="button" class="btn btn-danger-ghost btn-xs" onclick="deleteHistoryRecord(${rec.id})">Delete</button>
             </td>
           </tr>
         `;
@@ -102,7 +109,7 @@ async function viewHistoryDetail(id) {
   const modalBody = document.getElementById("modalBody");
 
   modalMeta.textContent = `Record #${id}`;
-  modalBody.innerHTML = `<div style="text-align:center;padding:24px;"><div class="spinner blue"></div></div>`;
+  modalBody.innerHTML = `<div style="text-align:center;padding:24px;"><div class="spinner blue" style="margin:0 auto;"></div></div>`;
   modal.classList.add("open");
 
   try {
@@ -112,6 +119,7 @@ async function viewHistoryDetail(id) {
 
     modalMeta.textContent = `Record #${rec.id} • ${rec.created_at} • Source: ${rec.source.toUpperCase()}${rec.filename ? ` (${rec.filename})` : ""}`;
 
+    const interp = rec.interpretation || {};
     const probsHtml = Object.entries(rec.probabilities || {})
       .map(
         ([emo, val]) => `
@@ -142,20 +150,29 @@ async function viewHistoryDetail(id) {
 
     modalBody.innerHTML = `
       <div class="alert alert-info" style="display:block;">
-        <div class="form-label" style="font-size:0.76rem;color:#1e40af;margin-bottom:4px;">Feedback Text</div>
-        <div style="color:#0f172a;font-size:0.94rem;">${escapeHtml(rec.feedback_text)}</div>
+        <div class="form-label" style="font-size:0.74rem;margin-bottom:4px;color:var(--info-text);">Feedback Text</div>
+        <div style="color:var(--text-main);font-size:0.93rem;">${escapeHtml(rec.feedback_text)}</div>
       </div>
+
+      ${interp.summary ? `
+      <div class="interpretation-box">
+        <div class="interp-title">
+          <span>Interpretation</span>
+          <span>${escapeHtml(interp.confidence_label || "")}</span>
+        </div>
+        <div>${escapeHtml(interp.summary)}</div>
+      </div>` : ""}
 
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
         <div>
-          <span class="muted" style="font-size:0.78rem;">Detected Emotions:</span><br>
-          <div class="flex-row" style="margin-top:4px;">
+          <span class="muted" style="font-size:0.77rem;">Detected Emotions</span>
+          <div class="flex-row" style="margin-top:5px;">
             ${(rec.detected_emotions || []).map(emotionBadgeHtml).join("")}
           </div>
         </div>
         <div style="text-align:right;">
-          <span class="muted" style="font-size:0.78rem;">Primary Emotion</span><br>
-          <strong style="font-size:1.15rem;">${escapeHtml(rec.primary_emotion)} (${Number(rec.primary_probability).toFixed(1)}%)</strong>
+          <span class="muted" style="font-size:0.77rem;">Primary Emotion</span><br>
+          <strong style="font-size:1.1rem;color:var(--text-main);">${escapeHtml(rec.primary_emotion)} (${Number(rec.primary_probability).toFixed(1)}%)</strong>
         </div>
       </div>
 

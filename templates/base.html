@@ -1,32 +1,48 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}User Experience Feedback Analyzer{% endblock %}</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("ux_theme") || "light";
+        document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
   <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
   {% block head_extra %}{% endblock %}
 </head>
 <body>
   <header class="mobile-topbar">
     <div style="display:flex;align-items:center;gap:10px;">
-      <div class="brand-icon" style="width:34px;height:34px;">
+      <div class="brand-icon" style="width:34px;height:34px;border-radius:10px;">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
         </svg>
       </div>
-      <strong style="font-size:0.94rem;">UX Feedback Analyzer</strong>
+      <strong style="font-size:0.92rem;color:var(--text-main);">UX Feedback Analyzer</strong>
     </div>
-    <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-        <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-      </svg>
-    </button>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button type="button" class="icon-btn" id="mobileThemeToggle" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+        </svg>
+      </button>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -35,7 +51,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
         <div class="brand-icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
           </svg>
         </div>
@@ -46,13 +62,13 @@
       </div>
 
       <nav class="sidebar-nav" aria-label="Main navigation">
-        <div class="nav-label">Workspace</div>
+        <div class="nav-label">Overview</div>
 
-        <a href="{{ url_for('home_page') }}" class="nav-link {% if active_page == 'home' %}active{% endif %}">
+        <a href="{{ url_for('dashboard_page') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/>
+            <rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>
           </svg>
-          Home
+          Dashboard
         </a>
 
         <a href="{{ url_for('analyze_page') }}" class="nav-link {% if active_page == 'analyze' %}active{% endif %}">
@@ -69,27 +85,54 @@
           CSV Upload
         </a>
 
-        <div class="nav-label" style="margin-top:10px;">Insights</div>
+        <div class="nav-label">Insights</div>
 
-        <a href="{{ url_for('dashboard_page') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+        <a href="{{ url_for('analytics_page') }}" class="nav-link {% if active_page == 'analytics' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
           </svg>
-          Dashboard
+          Emotion Analytics
         </a>
 
         <a href="{{ url_for('history_page') }}" class="nav-link {% if active_page == 'history' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>
           </svg>
-          History
+          Feedback History
+        </a>
+
+        <div class="nav-label">Assistant &amp; System</div>
+
+        <a href="{{ url_for('assistant_page') }}" class="nav-link {% if active_page == 'assistant' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+          </svg>
+          UX Assistant
+          <span class="nav-pill-tag">CHAT</span>
+        </a>
+
+        <a href="{{ url_for('settings_page') }}" class="nav-link {% if active_page == 'settings' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>
+          </svg>
+          Settings
         </a>
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="Toggle dark mode">
+          <span class="theme-toggle-left">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <span id="themeToggleLabel">Dark Mode</span>
+          </span>
+          <span class="theme-switch-track"><span class="theme-switch-thumb"></span></span>
+        </button>
+
         <div class="model-status-pill">
-          <strong><span class="status-dot"></span>ML Model Connected</strong>
-          <span>TF-IDF + OneVsRest LogReg<br>9 Emotions &bull; SQLite Storage</span>
+          <strong><span class="status-dot"></span>ML Pipeline Active</strong>
+          <span>TF-IDF + OneVsRest LogReg<br>9 Emotions &bull; SQLite Live</span>
         </div>
       </div>
     </aside>
@@ -98,6 +141,56 @@
       {% block content %}{% endblock %}
     </main>
   </div>
+
+  <!-- Floating UX Assistant Button & Window (hidden on dedicated /assistant page) -->
+  {% if active_page != 'assistant' %}
+  <button type="button" class="chat-fab" id="chatFab" aria-label="Open UX Assistant">
+    <span class="chat-fab-pulse" aria-hidden="true"></span>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+    </svg>
+    <span class="chat-fab-label">UX Assistant</span>
+  </button>
+
+  <section class="chat-widget" id="chatWidget" aria-label="UX Assistant chat window">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <div class="chat-avatar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h4>UX Assistant</h4>
+          <span><span class="status-dot" style="width:6px;height:6px;box-shadow:none;"></span>Local Feedback Analytics</span>
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        <a href="{{ url_for('assistant_page') }}" class="chat-hdr-btn" title="Open full page" aria-label="Open full page">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </a>
+        <button type="button" class="chat-hdr-btn" id="chatClearBtn" title="Clear chat" aria-label="Clear chat">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </button>
+        <button type="button" class="chat-hdr-btn" id="chatCloseBtn" title="Close chat" aria-label="Close chat">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-suggestions" id="chatSuggestions"></div>
+
+    <form class="chat-input-bar" id="chatForm">
+      <input type="text" class="chat-input" id="chatInput" placeholder="Ask about emotions, trends, or UX issues..." maxlength="2000" autocomplete="off">
+      <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send message">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </form>
+  </section>
+  {% endif %}
 
   <div class="toast-container" id="toastContainer"></div>
   {% block scripts %}{% endblock %}

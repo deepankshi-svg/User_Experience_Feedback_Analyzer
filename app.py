@@ -17,9 +17,15 @@ from flask import (
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from analyzer.chatbot import UXAssistantChatbot
 from analyzer.database import FeedbackDatabase
 from analyzer.feature_extractor import get_supported_features, link_features_with_emotions
-from analyzer.insights import build_dashboard_analytics
+from analyzer.insights import (
+    CORE_TREND_EMOTIONS,
+    build_dashboard_analytics,
+    build_emotion_trends,
+    build_feedback_interpretation,
+)
 from analyzer.model_service import EmotionModelService
 from config import Config
 
@@ -72,6 +78,9 @@ VERIFIED_TEST_METRICS = {
         {"emotion": "Neutral", "precision": 0.50, "recall": 0.15, "f1": 0.24, "support": 13},
     ],
 }
+
+# Initialize data-grounded UX Assistant chatbot (local analytics engine, future API ready)
+chatbot = UXAssistantChatbot(db=db, model_service=model_service, verified_metrics=VERIFIED_TEST_METRICS)
 
 
 def allowed_file(filename: str) -> bool:
@@ -190,12 +199,10 @@ def handle_not_found(_err):
         return jsonify({"error": "API endpoint not found."}), 404
     return (
         render_template(
-            "home.html",
-            active_page="home",
-            model_info=model_service.get_model_info(),
-            metrics=VERIFIED_TEST_METRICS,
-            stats=build_dashboard_analytics(db.get_all_records()),
-            supported_features=get_supported_features(),
+            "dashboard.html",
+            active_page="dashboard",
+            emotions=Config.EMOTION_LABELS,
+            core_emotions=CORE_TREND_EMOTIONS,
         ),
         404,
     )
@@ -214,12 +221,23 @@ def handle_server_error(_err):
 
 
 @app.route("/")
+@app.route("/dashboard")
+def dashboard_page():
+    return render_template(
+        "dashboard.html",
+        active_page="dashboard",
+        emotions=Config.EMOTION_LABELS,
+        core_emotions=CORE_TREND_EMOTIONS,
+    )
+
+
+@app.route("/home")
 def home_page():
     stats = build_dashboard_analytics(db.get_all_records())
     model_info = model_service.get_model_info()
     return render_template(
         "home.html",
-        active_page="home",
+        active_page="dashboard",
         stats=stats,
         model_info=model_info,
         metrics=VERIFIED_TEST_METRICS,
@@ -248,12 +266,15 @@ def upload_page():
     )
 
 
-@app.route("/dashboard")
-def dashboard_page():
+@app.route("/analytics")
+def analytics_page():
     return render_template(
-        "dashboard.html",
-        active_page="dashboard",
+        "analytics.html",
+        active_page="analytics",
         emotions=Config.EMOTION_LABELS,
+        core_emotions=CORE_TREND_EMOTIONS,
+        model_info=model_service.get_model_info(),
+        metrics=VERIFIED_TEST_METRICS,
     )
 
 
@@ -264,6 +285,30 @@ def history_page():
         active_page="history",
         emotions=Config.EMOTION_LABELS,
         features=get_supported_features() + ["General Experience"],
+    )
+
+
+@app.route("/assistant")
+def assistant_page():
+    return render_template(
+        "assistant.html",
+        active_page="assistant",
+        assistant_status=chatbot.get_status(),
+    )
+
+
+@app.route("/settings")
+def settings_page():
+    records = db.get_all_records()
+    return render_template(
+        "settings.html",
+        active_page="settings",
+        model_info=model_service.get_model_info(),
+        metrics=VERIFIED_TEST_METRICS,
+        assistant_status=chatbot.get_status(),
+        db_backend=db.backend,
+        total_records=len(records),
+        supported_features=get_supported_features(),
     )
 
 
@@ -299,6 +344,7 @@ def api_analyze():
     try:
         raw_prediction = model_service.predict_one(text)
         result = enrich_prediction(raw_prediction)
+        result["interpretation"] = build_feedback_interpretation(result)
         record_id = db.save_feedback(result, source="single")
         result["id"] = record_id
         result["thresholds"] = model_service.thresholds
@@ -501,9 +547,45 @@ def api_download(file_id: str):
 
 @app.route("/api/dashboard", methods=["GET"])
 def api_dashboard():
+    start_date = request.args.get("start_date", "")
+    end_date = request.args.get("end_date", "")
     records = db.get_all_records()
-    analytics = build_dashboard_analytics(records)
+    analytics = build_dashboard_analytics(records, start_date=start_date, end_date=end_date)
     return jsonify(analytics)
+
+
+@app.route("/api/trends", methods=["GET"])
+def api_trends():
+    start_date = request.args.get("start_date", "")
+    end_date = request.args.get("end_date", "")
+    records = db.get_all_records()
+    trends = build_emotion_trends(records, start_date=start_date, end_date=end_date)
+    return jsonify(trends)
+
+
+@app.route("/api/chat/status", methods=["GET"])
+def api_chat_status():
+    return jsonify(chatbot.get_status())
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    payload = request.get_json(silent=True) or {}
+    message = str(payload.get("message", "")).strip()
+    context_analysis = payload.get("context_analysis")
+    if not isinstance(context_analysis, dict):
+        context_analysis = None
+
+    if not message:
+        return jsonify({"error": "Please enter a message."}), 400
+    if len(message) > 2000:
+        return jsonify({"error": "Message is too long (maximum 2,000 characters)."}), 400
+
+    try:
+        response = chatbot.reply(message, context_analysis=context_analysis)
+        return jsonify(response), 200
+    except Exception:
+        return jsonify({"error": "UX Assistant encountered an error generating a response."}), 500
 
 
 @app.route("/api/history", methods=["GET"])
@@ -512,8 +594,23 @@ def api_history():
     emotion = request.args.get("emotion", "")
     feature = request.args.get("feature", "")
     source = request.args.get("source", "")
-    records = db.get_history(search=search, emotion=emotion, feature=feature, source=source)
+    date_from = request.args.get("date_from", "")
+    date_to = request.args.get("date_to", "")
+    records = db.get_history(
+        search=search,
+        emotion=emotion,
+        feature=feature,
+        source=source,
+        date_from=date_from,
+        date_to=date_to,
+    )
     return jsonify({"count": len(records), "records": records})
+
+
+@app.route("/api/history/clear", methods=["DELETE"])
+def api_history_clear():
+    deleted = db.clear_history()
+    return jsonify({"message": f"Cleared {deleted} history record(s).", "deleted": deleted})
 
 
 @app.route("/api/history/<int:record_id>", methods=["GET"])
@@ -521,6 +618,16 @@ def api_history_detail(record_id: int):
     record = db.get_feedback_by_id(record_id)
     if not record:
         return jsonify({"error": "Record not found."}), 404
+    record["interpretation"] = build_feedback_interpretation(
+        {
+            "primary_emotion": record["primary_emotion"],
+            "primary_probability": record["primary_probability"],
+            "detected_emotions": record["detected_emotions"],
+            "probabilities": record["probabilities"],
+            "features": record["features"],
+            "below_threshold_fallback": record["below_threshold_fallback"],
+        }
+    )
     return jsonify(record)
 
 

@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Settings - User Experience Feedback Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-eyebrow">Preferences &amp; System</div>
+    <h2>Settings</h2>
+    <p>Customize appearance, inspect your connected ML model and database backend, and manage feedback history exports.</p>
+  </div>
+</div>
+
+<div class="grid-2 mb-20">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Appearance</h3>
+        <p class="card-subtitle">Your theme preference is saved automatically in your browser</p>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <h4>Color Theme</h4>
+        <p>Switch between the default Light theme and Dark mode across all pages and charts.</p>
+      </div>
+      <div class="theme-choice-group" role="group" aria-label="Theme selection">
+        <button type="button" class="theme-choice-btn" data-theme-choice="light">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+          Light
+        </button>
+        <button type="button" class="theme-choice-btn" data-theme-choice="dark">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+          Dark
+        </button>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <h4>UX Assistant Engine</h4>
+        <p>Status: <strong>{{ assistant_status.mode_label }}</strong> (ready for future server-side AI API integration via environment variables).</p>
+      </div>
+      <span class="badge badge-priority-info">Local Mode</span>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <h4>Session Chat History</h4>
+        <p>Clear messages stored in your current browser session for UX Assistant.</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="clearSessionChatBtn">Clear Chat Session</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Database &amp; Data Management</h3>
+        <p class="card-subtitle">Manage your stored feedback analysis records safely</p>
+      </div>
+    </div>
+
+    <div class="info-kv-grid mb-16">
+      <div class="info-kv">
+        <div class="k">Database Backend</div>
+        <div class="v">{{ db_backend | upper }}</div>
+      </div>
+      <div class="info-kv">
+        <div class="k">Stored Records</div>
+        <div class="v" id="settingsRecordCount">{{ total_records }}</div>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <h4>Export Full Backup (CSV)</h4>
+        <p>Download all stored feedback, probabilities, features, and timestamps.</p>
+      </div>
+      <a href="/api/history/export" class="btn btn-success btn-sm">Export CSV</a>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <h4>Clear All History</h4>
+        <p>Permanently remove all saved records from the SQLite database. Export a backup first.</p>
+      </div>
+      <button type="button" class="btn btn-danger-ghost btn-sm" id="clearAllHistoryBtn">Clear History</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Connected ML Model &amp; Dataset Information</h3>
+      <p class="card-subtitle">Read-only metadata from your preserved trained model artifacts</p>
+    </div>
+    <span class="badge badge-feature">9 Emotions</span>
+  </div>
+
+  <div class="info-kv-grid mb-20">
+    <div class="info-kv">
+      <div class="k">Model Artifact</div>
+      <div class="v"><code>{{ model_info.model_file }}</code></div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Vectorizer Artifact</div>
+      <div class="v"><code>{{ model_info.vectorizer_file }}</code></div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Thresholds Artifact</div>
+      <div class="v"><code>{{ model_info.thresholds_file }}</code></div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Training Dataset Rows</div>
+      <div class="v">{{ model_info.dataset.total_samples }}</div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Algorithm</div>
+      <div class="v" style="font-size:0.8rem;">{{ model_info.algorithm }}</div>
+    </div>
+    <div class="info-kv">
+      <div class="k">TF-IDF Vectorizer</div>
+      <div class="v" style="font-size:0.82rem;">{{ model_info.vectorizer }}</div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Verified Micro F1</div>
+      <div class="v">{{ "%.3f"|format(metrics.micro_f1) }}</div>
+    </div>
+    <div class="info-kv">
+      <div class="k">Verified Macro F1</div>
+      <div class="v">{{ "%.3f"|format(metrics.macro_f1) }}</div>
+    </div>
+  </div>
+
+  <div class="form-label" style="margin-bottom:8px;">Supported UX Feature Categories</div>
+  <div class="flex-row">
+    {% for feat in supported_features %}
+    <span class="badge badge-feature">{{ feat }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyTheme(btn.dataset.themeChoice);
+        showToast(`Switched to ${btn.dataset.themeChoice} mode`, "info");
+      });
+    });
+
+    document.getElementById("clearSessionChatBtn")?.addEventListener("click", () => {
+      try { sessionStorage.removeItem("ux_assistant_session_history"); } catch (e) {}
+      showToast("UX Assistant session chat cleared.", "success");
+    });
+
+    document.getElementById("clearAllHistoryBtn")?.addEventListener("click", async () => {
+      const confirmed = confirm(
+        "Are you sure you want to permanently delete ALL analyzed feedback records from SQLite? This cannot be undone."
+      );
+      if (!confirmed) return;
+      try {
+        const res = await fetch("/api/history/clear", { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to clear history.");
+        const cntEl = document.getElementById("settingsRecordCount");
+        if (cntEl) cntEl.textContent = "0";
+        showToast(data.message || "History cleared.", "success");
+      } catch (err) {
+        showToast(err.message || "Error clearing history", "error");
+      }
+    });
+  });
+</script>
+{% endblock %}

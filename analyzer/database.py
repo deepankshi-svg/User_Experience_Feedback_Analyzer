@@ -206,6 +206,8 @@ class FeedbackDatabase:
         emotion: str = "",
         feature: str = "",
         source: str = "",
+        date_from: str = "",
+        date_to: str = "",
         limit: int = 500,
     ) -> List[Dict[str, Any]]:
         records = self.get_all_records()
@@ -213,6 +215,8 @@ class FeedbackDatabase:
         emotion_filter = emotion.strip()
         feature_filter = feature.strip()
         source_filter = source.strip().lower()
+        date_from_clean = date_from.strip()
+        date_to_clean = date_to.strip()
 
         filtered: List[Dict[str, Any]] = []
         for r in records:
@@ -223,6 +227,11 @@ class FeedbackDatabase:
             if feature_filter and feature_filter not in r["features"]:
                 continue
             if source_filter and r["source"].lower() != source_filter:
+                continue
+            rec_date = (r.get("created_at") or "")[:10]
+            if date_from_clean and (not rec_date or rec_date < date_from_clean):
+                continue
+            if date_to_clean and (not rec_date or rec_date > date_to_clean):
                 continue
             filtered.append(r)
             if len(filtered) >= limit:

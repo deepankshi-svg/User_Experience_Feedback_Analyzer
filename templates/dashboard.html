@@ -2,20 +2,42 @@
 {% block title %}Dashboard - User Experience Feedback Analyzer{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <div>
-    <h2>Analytics Dashboard</h2>
-    <p>Live insights aggregated from all analyzed individual feedback and CSV uploads stored in SQLite.</p>
-  </div>
-  <div class="flex-row">
-    <button type="button" class="btn btn-secondary btn-sm" id="refreshDashboardBtn">Refresh Data</button>
-    <a href="{{ url_for('analyze_page') }}" class="btn btn-primary btn-sm">+ Analyze Feedback</a>
+<div class="hero-card">
+  <div class="hero-copy">
+    <div class="hero-badge">
+      <span class="status-dot"></span>
+      AI-Powered Emotion Intelligence &bull; Live SQLite Data
+    </div>
+    <h2>User Experience Feedback Analyzer</h2>
+    <p>
+      Monitor real-time emotional sentiment, track trends over time across 9 emotions, uncover recurring UX issues, and ask <strong>UX Assistant</strong> for data-grounded insights.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        Analyze Feedback
+      </a>
+      <a href="{{ url_for('upload_page') }}" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Upload CSV
+      </a>
+      <button type="button" class="btn btn-secondary" id="refreshDashboardBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
   </div>
 </div>
 
 <div id="dashboardLoading" class="card" style="text-align:center;padding:48px;">
   <div class="spinner blue" style="margin:0 auto 12px;"></div>
-  <p class="muted" style="margin:0;">Loading analytics dashboard...</p>
+  <p class="muted" style="margin:0;">Loading live feedback analytics...</p>
 </div>
 
 <div id="dashboardEmpty" class="card empty-state hidden">
@@ -23,7 +45,7 @@
     <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
   </div>
   <h3>No Feedback Analyzed Yet</h3>
-  <p>Analyze a single feedback comment or upload <code>sample_feedback.csv</code> to populate charts, issues, and suggestions.</p>
+  <p>Analyze a single feedback comment or upload <code>sample_feedback.csv</code> to populate statistics, emotion trends, and UX insights. No placeholder data is invented.</p>
   <div class="flex-row" style="justify-content:center;">
     <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">Analyze Feedback</a>
     <a href="{{ url_for('upload_page') }}" class="btn btn-secondary">Upload CSV</a>
@@ -31,124 +53,184 @@
 </div>
 
 <div id="dashboardContent" class="hidden">
-  <div class="grid-4 mb-20">
-    <div class="kpi-card">
-      <div>
-        <div class="kpi-label">Total Feedback Analyzed</div>
-        <div class="kpi-value" id="kpiTotal">0</div>
-        <div class="kpi-sub" id="kpiSources">0 single &bull; 0 CSV</div>
+  <!-- 5 Key SaaS KPI Cards -->
+  <div class="grid-5 mb-20">
+    <div class="kpi-card indigo">
+      <div class="kpi-top">
+        <div>
+          <div class="kpi-label">Total Feedback</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
       </div>
-      <div class="kpi-icon">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      </div>
+      <div class="kpi-sub" id="kpiSources">0 single &bull; 0 CSV</div>
+      <div class="kpi-meter"><div class="kpi-meter-fill" style="width:100%;"></div></div>
     </div>
 
-    <div class="kpi-card">
-      <div>
-        <div class="kpi-label">Top Emotion</div>
-        <div class="kpi-value" id="kpiTopEmotion">-</div>
-        <div class="kpi-sub" id="kpiPositiveNegative">0 positive &bull; 0 negative</div>
+    <div class="kpi-card positive">
+      <div class="kpi-top">
+        <div>
+          <div class="kpi-label">Positive</div>
+          <div class="kpi-value" id="kpiPositive">0</div>
+        </div>
+        <div class="kpi-icon green">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </div>
       </div>
-      <div class="kpi-icon amber">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-      </div>
+      <div class="kpi-sub" id="kpiPositivePct">0% share (Joy, Trust)</div>
+      <div class="kpi-meter"><div class="kpi-meter-fill green" id="kpiPositiveBar" style="width:0%;"></div></div>
     </div>
 
-    <div class="kpi-card">
-      <div>
-        <div class="kpi-label">Top Feature Mentioned</div>
-        <div class="kpi-value" id="kpiTopFeature" style="font-size:1.25rem;">-</div>
-        <div class="kpi-sub" id="kpiMultiFeature">0 multi-feature comments</div>
+    <div class="kpi-card negative">
+      <div class="kpi-top">
+        <div>
+          <div class="kpi-label">Negative</div>
+          <div class="kpi-value" id="kpiNegative">0</div>
+        </div>
+        <div class="kpi-icon red">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </div>
       </div>
-      <div class="kpi-icon green">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      </div>
+      <div class="kpi-sub" id="kpiNegativePct">0% share (Sad, Anger, etc.)</div>
+      <div class="kpi-meter"><div class="kpi-meter-fill red" id="kpiNegativeBar" style="width:0%;"></div></div>
     </div>
 
-    <div class="kpi-card">
-      <div>
-        <div class="kpi-label">Negative Feedback</div>
-        <div class="kpi-value" id="kpiNegativeRate">0%</div>
-        <div class="kpi-sub">Sadness, Disgust, Anger, Fear</div>
+    <div class="kpi-card neutral">
+      <div class="kpi-top">
+        <div>
+          <div class="kpi-label">Neutral / Other</div>
+          <div class="kpi-value" id="kpiNeutral">0</div>
+        </div>
+        <div class="kpi-icon grey">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="8" y1="15" x2="16" y2="15"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </div>
       </div>
-      <div class="kpi-icon red">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div class="kpi-sub" id="kpiNeutralPct">0% share (Neutral, etc.)</div>
+      <div class="kpi-meter"><div class="kpi-meter-fill grey" id="kpiNeutralBar" style="width:0%;"></div></div>
+    </div>
+
+    <div class="kpi-card purple">
+      <div class="kpi-top">
+        <div>
+          <div class="kpi-label">Top Emotion</div>
+          <div class="kpi-value sm" id="kpiTopEmotion">-</div>
+        </div>
+        <div class="kpi-icon purple">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        </div>
       </div>
+      <div class="kpi-sub" id="kpiTopEmotionMeta">Most frequent emotion</div>
+      <div class="kpi-meter"><div class="kpi-meter-fill purple" id="kpiTopEmotionBar" style="width:0%;"></div></div>
     </div>
   </div>
 
-  <div class="grid-2-uneven mb-20">
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">Emotion Distribution</h3>
-          <p class="card-subtitle">Total mentions across all detected emotions</p>
-        </div>
-      </div>
-      <div class="chart-container">
-        <canvas id="emotionBarChart"></canvas>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">Emotion Share (%)</h3>
-          <p class="card-subtitle">Proportional breakdown of emotions</p>
-        </div>
-      </div>
-      <div class="chart-container">
-        <canvas id="emotionDoughnutChart"></canvas>
-      </div>
-    </div>
-  </div>
-
+  <!-- Interactive Line Graph: Emotion Trends Over Time -->
   <div class="card mb-20">
     <div class="card-header">
       <div>
-        <h3 class="card-title">Emotion Percentages Breakdown</h3>
-        <p class="card-subtitle">Share and count for each of the 9 supported emotions</p>
+        <h3 class="card-title">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Emotion Trends Over Time
+        </h3>
+        <p class="card-subtitle" id="dashTrendsNote">Real timestamps from your SQLite database — zero synthetic data.</p>
+      </div>
+      <div class="flex-row">
+        <button type="button" class="btn btn-secondary btn-xs" id="dashTrendSelectAll">Select All</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="dashTrendClearAll">Clear</button>
       </div>
     </div>
-    <div class="pct-grid" id="emotionPctGrid"></div>
-  </div>
 
-  <div class="card mb-20">
-    <div class="card-header">
-      <div>
-        <h3 class="card-title">Feature-Wise Emotion Analysis</h3>
-        <p class="card-subtitle">Stacked breakdown connecting application features to detected emotions</p>
+    <div class="trends-toolbar">
+      <div class="date-filter-group">
+        <label for="dashTrendStart">From</label>
+        <input type="date" id="dashTrendStart" class="date-input">
+        <label for="dashTrendEnd">To</label>
+        <input type="date" id="dashTrendEnd" class="date-input">
+        <button type="button" class="btn btn-primary btn-xs" id="dashTrendApply">Filter</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="dashTrendReset">All Dates</button>
+      </div>
+      <div class="flex-row">
+        <button type="button" class="sample-chip" data-trend-preset="dashTrendsChart" data-days="7">Last 7 Days</button>
+        <button type="button" class="sample-chip" data-trend-preset="dashTrendsChart" data-days="30">Last 30 Days</button>
+        <button type="button" class="sample-chip" data-trend-preset="dashTrendsChart" data-days="all">All Time</button>
       </div>
     </div>
-    <div class="chart-container tall">
-      <canvas id="featureEmotionChart"></canvas>
+
+    <div class="emotion-filter-pills" id="dashTrendPills"></div>
+
+    <div id="dashTrendsWrap" class="chart-container tall">
+      <canvas id="dashTrendsChart"></canvas>
+    </div>
+
+    <div id="dashTrendsEmpty" class="empty-state hidden" style="padding:36px 16px;">
+      <div class="empty-state-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <h3>No Historical Trend Data Available</h3>
+      <p>No feedback records match the selected dates. Analyze feedback or adjust the date filter.</p>
     </div>
   </div>
 
+  <!-- Overall Emotional Distribution & Recent Feedback Activity -->
+  <div class="grid-2-wide-left mb-20">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Overall Emotional Distribution</h3>
+          <p class="card-subtitle">Share &amp; mention counts across all 9 emotions</p>
+        </div>
+        <a href="{{ url_for('analytics_page') }}" class="btn btn-secondary btn-xs">Full Analytics &rarr;</a>
+      </div>
+      <div class="grid-2" style="align-items:center;gap:16px;">
+        <div class="chart-container sm">
+          <canvas id="dashDoughnutChart"></canvas>
+        </div>
+        <div class="dist-bar-list" id="dashDistBars"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Recent Feedback Activity</h3>
+          <p class="card-subtitle">Latest analyzed entries from SQLite</p>
+        </div>
+        <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-xs">View All &rarr;</a>
+      </div>
+      <div class="activity-list" id="dashRecentActivity"></div>
+    </div>
+  </div>
+
+  <!-- Quick UX Issues Preview -->
   <div class="grid-2">
     <div class="card">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Frequently Reported Issues</h3>
-          <p class="card-subtitle">UX features with the highest negative emotion mentions</p>
+          <h3 class="card-title">Top Reported UX Issues</h3>
+          <p class="card-subtitle">Features with negative emotion mentions</p>
         </div>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="window.UXAssistant?.ask('Why are users unhappy?')">Ask UX Assistant</button>
       </div>
-      <div id="issuesList" class="issue-list"></div>
+      <div id="dashIssuesList" class="issue-list"></div>
     </div>
 
     <div class="card">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Improvement Suggestions</h3>
-          <p class="card-subtitle">Actionable recommendations prioritized from feedback</p>
+          <h3 class="card-title">Recommended Improvements</h3>
+          <p class="card-subtitle">Grounded in your actual feedback data</p>
         </div>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="window.UXAssistant?.ask('Suggest UX improvements')">Ask UX Assistant</button>
       </div>
-      <div id="suggestionsList" class="issue-list"></div>
+      <div id="dashSuggestionsList" class="issue-list"></div>
     </div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/trends.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 {% endblock %}

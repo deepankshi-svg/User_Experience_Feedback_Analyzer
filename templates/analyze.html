@@ -4,8 +4,9 @@
 {% block content %}
 <div class="page-header">
   <div>
+    <div class="page-eyebrow">ML Inference Engine</div>
     <h2>Analyze Individual Feedback</h2>
-    <p>Enter any user comment to predict all 9 emotion probabilities and identify affected application features.</p>
+    <p>Enter any user comment to detect emotions, probability scores, feedback interpretation, and affected UX features using your trained model.</p>
   </div>
 </div>
 
@@ -13,15 +14,15 @@
   <div class="card">
     <div class="card-header">
       <div>
-        <h3 class="card-title">Enter User Feedback</h3>
-        <p class="card-subtitle">Supports comments mentioning one or multiple UX features</p>
+        <h3 class="card-title">Feedback Input</h3>
+        <p class="card-subtitle">Supports multi-feature and mixed-sentiment comments</p>
       </div>
     </div>
 
     <div id="analyzeError" class="alert alert-error hidden"></div>
 
     <form id="analyzeForm">
-      <label for="feedbackInput" class="form-label">Feedback Comment</label>
+      <label for="feedbackInput" class="form-label">User Feedback Text</label>
       <textarea
         id="feedbackInput"
         class="textarea"
@@ -29,11 +30,12 @@
         maxlength="5000"
       ></textarea>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:10px;">
         <span class="muted" id="charCount">0 / 5000 characters</span>
         <div class="flex-row">
           <button type="button" class="btn btn-secondary btn-sm" id="clearBtn">Clear</button>
           <button type="submit" class="btn btn-primary" id="analyzeBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
             <span id="analyzeBtnText">Analyze Feedback</span>
           </button>
         </div>
@@ -41,13 +43,13 @@
     </form>
 
     <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
-      <div class="form-label" style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px;">
-        Try a quick sample feedback:
+      <div class="form-label" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;">
+        Quick sample feedback:
       </div>
       <div class="sample-chips">
-        <button type="button" class="sample-chip" data-sample="I love the clean design and fast navigation! Very easy to use every day.">Positive Design & Navigation</button>
+        <button type="button" class="sample-chip" data-sample="I love the clean design and fast navigation! Very easy to use every day.">Positive Design &amp; Navigation</button>
         <button type="button" class="sample-chip" data-sample="Login keeps failing after entering OTP and password reset does not work.">Login Issue</button>
-        <button type="button" class="sample-chip" data-sample="Great design and smooth interface, but payment was charged twice and the app crashes during checkout.">Multi-Feature Mixed Feedback</button>
+        <button type="button" class="sample-chip" data-sample="Great design and smooth interface, but payment was charged twice and the app crashes during checkout.">Mixed Multi-Feature</button>
         <button type="button" class="sample-chip" data-sample="Would love a dark mode feature and automatic cloud backup in a future update.">Feature Request</button>
       </div>
     </div>
@@ -57,43 +59,66 @@
     <div class="card-header">
       <div>
         <h3 class="card-title">Prediction Summary</h3>
-        <p class="card-subtitle">Real-time output from your trained model</p>
+        <p class="card-subtitle">Live output from <code>final_emotion_model.pkl</code></p>
       </div>
     </div>
 
-    <div id="analyzePlaceholder" class="empty-state" style="padding:36px 12px;">
+    <div id="analyzePlaceholder" class="empty-state" style="padding:40px 14px;">
       <div class="empty-state-icon">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       </div>
       <h3>Ready to Analyze</h3>
-      <p>Type or click a sample comment on the left, then hit <strong>Analyze Feedback</strong>.</p>
+      <p>Type a user comment or pick a sample chip on the left, then click <strong>Analyze Feedback</strong>.</p>
+    </div>
+
+    <div id="analyzeLoadingState" class="analyzing-overlay hidden">
+      <div class="pulse-rings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+      </div>
+      <strong style="font-size:0.98rem;">Analyzing emotions &amp; UX features...</strong>
+      <span class="muted">Running TF-IDF vectorization &amp; multi-label scoring</span>
     </div>
 
     <div id="analyzeResultSummary" class="hidden">
       <div class="result-banner">
         <div>
-          <div class="label">Primary Predicted Emotion</div>
+          <div class="label">Primary Detected Emotion</div>
           <div class="primary-emo" id="primaryEmotionText">-</div>
           <div class="flex-row" id="detectedEmotionsList" style="margin-top:6px;"></div>
         </div>
         <div style="text-align:right;">
-          <div class="label">Probability</div>
+          <div class="label">Confidence</div>
           <div class="result-score" id="primaryProbText">0%</div>
+          <div id="sentimentBadgeWrap" style="margin-top:4px;"></div>
         </div>
       </div>
 
       <div id="fallbackNote" class="alert alert-info hidden" style="font-size:0.8rem;">
-        No emotion exceeded its tuned validation threshold, so the highest-probability emotion is highlighted as the primary label.
+        No emotion exceeded its validation-tuned threshold, so the highest-probability emotion is highlighted as the primary estimate.
       </div>
 
-      <div style="margin-bottom:10px;">
-        <div class="form-label" style="margin-bottom:8px;">Detected Application Features</div>
+      <div class="form-label" style="font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Most Prominent Emotions</div>
+      <div class="prominent-grid" id="prominentEmotionsGrid"></div>
+
+      <div class="interpretation-box" id="interpretationBox">
+        <div class="interp-title">
+          <span>Feedback Interpretation</span>
+          <span id="confidenceLabelText"></span>
+        </div>
+        <div id="interpretationText">-</div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div class="form-label" style="font-size:0.8rem;margin-bottom:7px;">Detected Application Features</div>
         <div class="flex-row" id="detectedFeaturesList"></div>
       </div>
 
-      <div id="savedNote" class="muted" style="margin-top:14px;font-size:0.78rem;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid var(--border);">
+        <span id="savedNote" class="muted" style="font-size:0.76rem;"></span>
+        <button type="button" class="btn btn-secondary btn-xs" id="askAssistantBtn">
+          Ask UX Assistant about this
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -104,7 +129,7 @@
       <div class="card-header">
         <div>
           <h3 class="card-title">Emotion Probabilities Chart</h3>
-          <p class="card-subtitle">Predicted probability (%) for all 9 model emotions</p>
+          <p class="card-subtitle">Independent probability (%) for all 9 emotions</p>
         </div>
       </div>
       <div class="chart-container">
@@ -115,8 +140,8 @@
     <div class="card">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Probability Breakdown & Thresholds</h3>
-          <p class="card-subtitle">Bars compared against your tuned <code>emotion_thresholds.pkl</code></p>
+          <h3 class="card-title">Probability Bars &amp; Tuned Thresholds</h3>
+          <p class="card-subtitle">Compared against <code>emotion_thresholds.pkl</code></p>
         </div>
       </div>
       <div id="probBarsList"></div>
@@ -127,7 +152,7 @@
     <div class="card-header">
       <div>
         <h3 class="card-title">Feature-to-Emotion Connections</h3>
-        <p class="card-subtitle">Connects each detected UX feature with its associated emotion (supports multi-feature feedback)</p>
+        <p class="card-subtitle">Links each detected UX feature to its associated emotion (supports clause-level mixed sentiment)</p>
       </div>
     </div>
     <div class="feature-map-grid" id="featureMappingsGrid"></div>

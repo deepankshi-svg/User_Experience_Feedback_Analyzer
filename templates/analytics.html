@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Emotion Analytics - User Experience Feedback Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-eyebrow">Deep Insights</div>
+    <h2>Emotion Analytics</h2>
+    <p>Explore emotion distributions, historical trends, feature-level breakdowns, and feedback comparisons from real stored records.</p>
+  </div>
+  <div class="flex-row">
+    <button type="button" class="btn btn-secondary btn-sm" id="refreshAnalyticsBtn">Refresh Charts</button>
+    <a href="/api/history/export" class="btn btn-primary btn-sm">Export CSV Data</a>
+  </div>
+</div>
+
+<div id="analyticsLoading" class="card" style="text-align:center;padding:48px;">
+  <div class="spinner blue" style="margin:0 auto 12px;"></div>
+  <p class="muted" style="margin:0;">Computing emotion analytics...</p>
+</div>
+
+<div id="analyticsEmpty" class="card empty-state hidden">
+  <div class="empty-state-icon">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+  </div>
+  <h3>No Analytics Data Yet</h3>
+  <p>Analyze individual feedback or upload a CSV file to populate distribution charts, trend graphs, and historical analysis.</p>
+  <div class="flex-row" style="justify-content:center;">
+    <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">Analyze Feedback</a>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-secondary">Upload CSV</a>
+  </div>
+</div>
+
+<div id="analyticsContent" class="hidden">
+  <!-- Emotion Distribution Bar & Doughnut -->
+  <div class="grid-2-uneven mb-20">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Emotion Distribution</h3>
+          <p class="card-subtitle">Total mentions across all 9 detected emotions</p>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="emotionBarChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Emotion Percentage Share</h3>
+          <p class="card-subtitle">Proportional breakdown of detected emotions</p>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="emotionDoughnutChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Most Common Emotions Ranking Tiles -->
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Most Common Emotions</h3>
+        <p class="card-subtitle">Ranked percentage and count across all analyzed feedback</p>
+      </div>
+    </div>
+    <div class="pct-grid" id="emotionPctGrid"></div>
+  </div>
+
+  <!-- Emotion Trends Over Time Line Graph -->
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Emotion Trends Over Time</h3>
+        <p class="card-subtitle" id="analyticsTrendsNote">Aggregated strictly from stored record timestamps.</p>
+      </div>
+      <div class="flex-row">
+        <button type="button" class="btn btn-secondary btn-xs" id="analyticsTrendSelectAll">Select All</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="analyticsTrendClearAll">Clear</button>
+      </div>
+    </div>
+
+    <div class="trends-toolbar">
+      <div class="date-filter-group">
+        <label for="analyticsTrendStart">From</label>
+        <input type="date" id="analyticsTrendStart" class="date-input">
+        <label for="analyticsTrendEnd">To</label>
+        <input type="date" id="analyticsTrendEnd" class="date-input">
+        <button type="button" class="btn btn-primary btn-xs" id="analyticsTrendApply">Filter</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="analyticsTrendReset">All Dates</button>
+      </div>
+      <div class="flex-row">
+        <button type="button" class="sample-chip" data-trend-preset="analyticsTrendsChart" data-days="7">Last 7 Days</button>
+        <button type="button" class="sample-chip" data-trend-preset="analyticsTrendsChart" data-days="30">Last 30 Days</button>
+        <button type="button" class="sample-chip" data-trend-preset="analyticsTrendsChart" data-days="all">All Time</button>
+      </div>
+    </div>
+
+    <div class="emotion-filter-pills" id="analyticsTrendPills"></div>
+
+    <div id="analyticsTrendsWrap" class="chart-container tall">
+      <canvas id="analyticsTrendsChart"></canvas>
+    </div>
+
+    <div id="analyticsTrendsEmpty" class="empty-state hidden" style="padding:36px 16px;">
+      <div class="empty-state-icon">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <h3>No Historical Trend Data Available</h3>
+      <p>No records match the selected date range.</p>
+    </div>
+  </div>
+
+  <!-- Feedback Comparison -->
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Feedback Comparison</h3>
+        <p class="card-subtitle">Sentiment split by source (Individual Analysis vs. Batch CSV Uploads)</p>
+      </div>
+    </div>
+    <div class="comparison-grid" id="sourceComparisonGrid"></div>
+  </div>
+
+  <!-- Feature-Wise Stacked Emotion Analysis -->
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Feature-Wise Emotion Analysis</h3>
+        <p class="card-subtitle">Stacked breakdown connecting UX features to detected emotions</p>
+      </div>
+    </div>
+    <div class="chart-container tall">
+      <canvas id="featureEmotionChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Historical Emotion Analysis Table -->
+  <div class="card mb-20">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Historical Emotion Analysis</h3>
+        <p class="card-subtitle">Daily breakdown computed from real feedback timestamps</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Total Feedback</th>
+            <th>Positive</th>
+            <th>Negative</th>
+            <th>Neutral / Other</th>
+            <th>Dominant Emotion</th>
+          </tr>
+        </thead>
+        <tbody id="historicalTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Issues & Suggestions -->
+  <div class="grid-2 mb-20">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Frequently Reported UX Issues</h3>
+          <p class="card-subtitle">UX features with highest negative emotion mentions</p>
+        </div>
+      </div>
+      <div id="issuesList" class="issue-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Actionable Improvement Suggestions</h3>
+          <p class="card-subtitle">Prioritized recommendations from stored feedback</p>
+        </div>
+      </div>
+      <div id="suggestionsList" class="issue-list"></div>
+    </div>
+  </div>
+
+  <!-- Verified Model Metrics -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Verified Model Performance ({{ model_info.model_file }})</h3>
+        <p class="card-subtitle">Measured directly on test split ({{ metrics.split.train }} train / {{ metrics.split.validation }} val / {{ metrics.split.test }} test) &bull; Micro F1: {{ "%.3f"|format(metrics.micro_f1) }} &bull; Macro F1: {{ "%.3f"|format(metrics.macro_f1) }}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Emotion</th>
+            <th>Threshold</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1 Score</th>
+            <th>Test Support</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in metrics.per_emotion %}
+          <tr>
+            <td><span class="badge emo-{{ row.emotion | lower }}">{{ row.emotion }}</span></td>
+            <td>{{ "%.2f"|format(model_info.thresholds.get(row.emotion, 0.5)) }}</td>
+            <td>{{ "%.2f"|format(row.precision) }}</td>
+            <td>{{ "%.2f"|format(row.recall) }}</td>
+            <td><strong>{{ "%.2f"|format(row.f1) }}</strong></td>
+            <td>{{ row.support }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/trends.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>
+{% endblock %}

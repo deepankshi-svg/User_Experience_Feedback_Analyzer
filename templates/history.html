@@ -4,8 +4,9 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h2>Feedback Analysis History</h2>
-    <p>Browse, filter, inspect, export, or remove previously analyzed user feedback stored in SQLite.</p>
+    <div class="page-eyebrow">Stored Records</div>
+    <h2>Feedback History</h2>
+    <p>Search, filter by emotion, feature, source, or date, inspect full record details, and export your stored SQLite history.</p>
   </div>
   <div class="flex-row">
     <a href="/api/history/export" class="btn btn-success btn-sm">
@@ -18,11 +19,11 @@
 <div class="card mb-20">
   <div class="filter-bar">
     <div>
-      <label class="form-label" for="historySearch" style="font-size:0.78rem;margin-bottom:5px;">Search Feedback</label>
+      <label class="form-label" for="historySearch" style="font-size:0.75rem;margin-bottom:5px;">Search Feedback</label>
       <input type="text" id="historySearch" class="input" placeholder="Search by keyword..." style="padding:9px 12px;">
     </div>
     <div>
-      <label class="form-label" for="emotionFilter" style="font-size:0.78rem;margin-bottom:5px;">Emotion</label>
+      <label class="form-label" for="emotionFilter" style="font-size:0.75rem;margin-bottom:5px;">Emotion</label>
       <select id="emotionFilter" class="select" style="padding:9px 12px;">
         <option value="">All Emotions</option>
         {% for emo in emotions %}
@@ -31,7 +32,7 @@
       </select>
     </div>
     <div>
-      <label class="form-label" for="featureFilter" style="font-size:0.78rem;margin-bottom:5px;">Feature</label>
+      <label class="form-label" for="featureFilter" style="font-size:0.75rem;margin-bottom:5px;">Feature</label>
       <select id="featureFilter" class="select" style="padding:9px 12px;">
         <option value="">All Features</option>
         {% for feat in features %}
@@ -40,7 +41,7 @@
       </select>
     </div>
     <div>
-      <label class="form-label" for="sourceFilter" style="font-size:0.78rem;margin-bottom:5px;">Source</label>
+      <label class="form-label" for="sourceFilter" style="font-size:0.75rem;margin-bottom:5px;">Source</label>
       <select id="sourceFilter" class="select" style="padding:9px 12px;">
         <option value="">All</option>
         <option value="single">Single</option>
@@ -48,7 +49,15 @@
       </select>
     </div>
     <div>
-      <button type="button" class="btn btn-secondary" id="resetFiltersBtn" style="padding:9px 14px;">Reset</button>
+      <label class="form-label" for="dateFromFilter" style="font-size:0.75rem;margin-bottom:5px;">From Date</label>
+      <input type="date" id="dateFromFilter" class="input" style="padding:8px 10px;">
+    </div>
+    <div>
+      <label class="form-label" for="dateToFilter" style="font-size:0.75rem;margin-bottom:5px;">To Date</label>
+      <input type="date" id="dateToFilter" class="input" style="padding:8px 10px;">
+    </div>
+    <div>
+      <button type="button" class="btn btn-secondary btn-sm" id="resetFiltersBtn" style="padding:9px 14px;width:100%;">Reset</button>
     </div>
   </div>
 </div>
@@ -65,18 +74,18 @@
     <div class="empty-state-icon">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
     </div>
-    <h3>No matching history records</h3>
-    <p>Try clearing your filters or analyze some feedback to store records here.</p>
+    <h3>No Matching Records</h3>
+    <p>Try clearing your filters or analyze feedback to populate your history.</p>
   </div>
 
   <div id="historyTableWrap" class="table-wrap hidden">
     <table>
       <thead>
         <tr>
-          <th>Date</th>
+          <th>Timestamp</th>
           <th>Source</th>
           <th>Feedback</th>
-          <th>Primary Emotion</th>
+          <th>Detected Emotions</th>
           <th>Prob.</th>
           <th>Features</th>
           <th style="text-align:right;">Actions</th>
